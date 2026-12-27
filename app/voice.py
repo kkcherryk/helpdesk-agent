@@ -10,17 +10,18 @@ from . import config
 _DIGITS = {"zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3", "four": "4",
            "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
            "o": "0"}  # "o" last, or it would match the start of "one"
-_WORD = "|".join(_DIGITS)
-_SPOKEN_ID = re.compile(rf"\bE[\s.,-]*((?:(?:\d|{_WORD})[\s,-]*){{3}})(?![\w])", re.I)
+# Words that sound like digits. Only trusted after a real digit: "E10 to" can only be E102,
+# because every ID has exactly three digits.
+_SOUNDS = {"or": "0", "too": "2", "to": "2", "for": "4"}
+_FIRST = r"(?:\d|" + "|".join(_DIGITS) + ")"
+_NEXT = r"(?:\d|" + "|".join([*_SOUNDS, *_DIGITS]) + ")"
+_SPOKEN_ID = re.compile(rf"\bE[\s.,-]*({_FIRST})[\s,-]*({_NEXT})[\s,-]*({_NEXT})(?!\w)", re.I)
 
 
 def fix_spoken_ids(text):
-    """'E one oh two', 'e-102' and 'E 1 0 2' all become 'E102'."""
-    def join(m):
-        parts = re.findall(rf"\d|{_WORD}", m.group(1), re.I)
-        tail = " " if m.group(0)[-1].isspace() else ""
-        return "E" + "".join(_DIGITS.get(p.lower(), p) for p in parts) + tail
-    return _SPOKEN_ID.sub(join, text)
+    """'E one oh two', 'e-102', 'E 1 0 2' and 'E10 to' all become 'E102'."""
+    words = {**_DIGITS, **_SOUNDS}
+    return _SPOKEN_ID.sub(lambda m: "E" + "".join(words.get(d.lower(), d) for d in m.groups()), text)
 
 
 async def transcribe(audio: bytes, filename: str) -> str:

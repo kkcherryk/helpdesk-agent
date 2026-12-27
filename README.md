@@ -50,7 +50,7 @@ Open http://localhost:8090. Use Chrome or Edge for the microphone.
 
 ## Tests
 
-`python -m pytest` runs 46 checks with a real graph, MCP server, Postgres and vector search. Only the AI model is scripted.
+`python -m pytest` runs 51 checks with a real graph, MCP server, Postgres and vector search. Only the AI model is scripted.
 
 `python run_local.py eval` asks the live agent the 10 questions below.
 

@@ -62,6 +62,11 @@ def test_normal_numbers_stay(text):
     ("How many days does E one oh two have left?", "How many days does E102 have left?"),
     ("leave for e-102?", "leave for E102?"),
     ("leave for E 1 0 2", "leave for E102"),
+    ("How many leave days does E10 to have left?", "How many leave days does E102 have left?"),
+    ("How many leave days does E1 or 2 have left?", "How many leave days does E102 have left?"),
+    ("Does E102 have to ask?", "Does E102 have to ask?"),
+    ("Move it from E102 to E103", "Move it from E102 to E103"),
+    ("he wants to work for one day", "he wants to work for one day"),
     ("the one two three plan", "the one two three plan"),
 ])
 def test_spoken_ids(said, want):
