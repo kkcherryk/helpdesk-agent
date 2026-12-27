@@ -1,0 +1,10 @@
+.venv/
+.cache/
+.env
+__pycache__/
+.pytest_cache/
+chroma/
+pgdata/
+*.mp3
+*.wav
+VIDEO_SCRIPT.md

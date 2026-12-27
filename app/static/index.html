@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northwind Helpdesk</title>
+<style>
+:root{--ink:#17201c;--mute:#5d6963;--line:#dbe1dd;--bg:#f5f7f5;--card:#fff;--act:#0f6b4b;--warn:#a3361f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column}
+header,main,footer{width:100%;max-width:760px;margin:0 auto;padding:16px 20px}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:85%;padding:11px 15px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--act);color:#fff}
+.bot{align-self:flex-start;background:var(--card);border:1px solid var(--line)}
+.blocked{border-color:var(--warn)}
+.tag{display:block;font-size:13px;font-weight:600;color:var(--warn)}
+.src{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--line);font-size:13px;color:var(--mute);list-style:none}
+audio{display:block;margin-top:10px;width:260px;max-width:100%;height:34px}
+.try{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer}
+button:hover{border-color:var(--act)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit}
+.send{background:var(--act);color:#fff;border-color:var(--act)}
+.rec{background:var(--warn)!important;color:#fff;border-color:var(--warn)}
+#new{font-size:14px;padding:5px 10px}
+</style>
+</head>
+<body>
+<header><h1>Northwind HR &amp; IT Helpdesk</h1><button id="new" type="button">New chat</button></header>
+<main id="log" aria-live="polite"></main>
+<footer><form id="form">
+<button id="mic" type="button" aria-pressed="false">Speak</button>
+<input id="q" maxlength="1000" autocomplete="off" aria-label="Your question" placeholder="Ask about leave, expenses, passwords or devices">
+<button class="send" id="send">Send</button>
+</form></footer>
+<script>
+const $=id=>document.getElementById(id), log=$('log');
+const examples=['How many leave days does E102 have left?','How do I reset my password?','Can I work from another country?'];
+let thread, recorder, busy=false;
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function add(e){log.append(e);e.scrollIntoView({block:'end'});return e}
+function reset(){thread=crypto.randomUUID();log.replaceChildren();const t=el('div','try');
+  for(const x of examples){const b=el('button','',x);b.type='button';b.onclick=()=>!busy&&ask(x);t.append(b)}log.append(t)}
+function setBusy(v){busy=v;$('send').disabled=$('mic').disabled=v}
+function show(r){const m=el('div','msg bot'+(r.verdict!=='allowed'?' blocked':''));
+  if(r.verdict!=='allowed')m.append(el('span','tag',r.verdict==='injection'?'Blocked: prompt injection':'Blocked: not an HR or IT question'));
+  m.append(document.createTextNode(r.answer));
+  if(r.sources.length){const u=el('ul','src');for(const s of r.sources)u.append(el('li','','Source: '+s.replace('#',' › ')));m.append(u)}
+  if(r.audio){const a=el('audio');a.controls=true;a.src='data:audio/mpeg;base64,'+r.audio;m.append(a);a.play().catch(()=>{})}
+  add(m)}
+async function send(url,opts,mine){setBusy(true);const wait=add(el('div','msg bot','Thinking…'));
+  try{const res=await fetch(url,{method:'POST',...opts});const r=await res.json();
+    if(!res.ok)throw Error(typeof r.detail==='string'?r.detail:'That question could not be sent.');
+    wait.remove();if(mine)mine.textContent=r.question;show(r)}
+  catch(e){wait.textContent=e instanceof TypeError?'Could not reach the helpdesk. Check that it is running.':e.message}
+  finally{setBusy(false)}}
+function ask(q){add(el('div','msg me',q));send('/api/chat',{headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,thread_id:thread})})}
+$('form').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q||busy)return;$('q').value='';ask(q)};
+$('new').onclick=()=>!busy&&reset();
+$('mic').onclick=async()=>{
+  if(recorder){recorder.stop();return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch{add(el('div','msg bot','The microphone is blocked. Allow it in the browser, or type your question.'));return}
+  const parts=[];recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=e=>parts.push(e.data);
+  recorder.onstop=()=>{const type=recorder.mimeType;recorder=null;stream.getTracks().forEach(t=>t.stop());
+    $('mic').textContent='Speak';$('mic').classList.remove('rec');$('mic').setAttribute('aria-pressed','false');
+    const f=new FormData();f.append('audio',new Blob(parts,{type}),type.includes('mp4')?'question.mp4':'question.webm');f.append('thread_id',thread);
+    send('/api/voice',{body:f},add(el('div','msg me','(voice)')))};
+  recorder.start();$('mic').textContent='Stop';$('mic').classList.add('rec');$('mic').setAttribute('aria-pressed','true')};
+reset();
+</script>
+</body>
+</html>
