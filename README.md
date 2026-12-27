@@ -37,6 +37,8 @@ Open http://localhost:8090. Use Chrome or Edge for the microphone.
 
 **Without Docker:** `pip install -r requirements-dev.txt`, then `python run_local.py`.
 
+The results below were produced without Docker. The Compose file passes `docker compose config`, but I haven't run the full build yet.
+
 ## Guardrails
 
 | Risk | What stops it |
